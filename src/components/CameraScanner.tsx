@@ -67,8 +67,9 @@ export default function CameraScanner({ onScan, onClose }: { onScan: (code: stri
         watchdog = window.setTimeout(() => setStalled(!video || video.paused || video.readyState < 2), 2500)
         const caps = s.getRunningTrackCapabilities() as MediaTrackCapabilities & { torch?: boolean }
         setTorch(caps.torch ? false : null)
-        const list = await Html5Qrcode.getCameras()
-        setCameras(list.map((c) => c.id))
+        // ห้ามใช้ Html5Qrcode.getCameras(): มันเรียก getUserMedia ซ้ำ ทำให้ iOS ตัดภาพของกล้องที่เปิดอยู่
+        const list = await navigator.mediaDevices.enumerateDevices()
+        setCameras(list.filter((d) => d.kind === 'videoinput' && d.deviceId).map((d) => d.deviceId))
       } catch {
         beep(false)
         setError('เปิดกล้องไม่ได้ ตรวจสอบว่าอนุญาตสิทธิ์กล้องแล้ว และเปิดผ่าน https ด้วย Chrome หรือ Safari')
