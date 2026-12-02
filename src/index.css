@@ -1,0 +1,32 @@
+@import '@fontsource/sarabun/thai-400.css';
+@import '@fontsource/sarabun/latin-400.css';
+@import '@fontsource/sarabun/thai-700.css';
+@import '@fontsource/sarabun/latin-700.css';
+@import 'tailwindcss';
+
+@theme { --font-sans: 'Sarabun', system-ui, sans-serif; }
+
+@layer base {
+  body { @apply bg-slate-100 text-slate-900; -webkit-tap-highlight-color: transparent; }
+  button, [role='button'], select, a.btn { cursor: pointer; }
+}
+@layer components {
+  .btn { @apply inline-flex min-h-11 items-center justify-center gap-1 rounded-lg border border-slate-300 bg-white px-3 font-bold select-none active:scale-95 disabled:opacity-40; }
+  .btn-primary { @apply border-blue-700 bg-blue-700 text-white; }
+  .btn-green { @apply border-emerald-600 bg-emerald-600 text-white; }
+  .btn-danger { @apply border-red-600 bg-red-600 text-white; }
+  .btn-on { @apply border-blue-700 bg-blue-50 text-blue-800 ring-2 ring-blue-700; }
+  .input { @apply min-h-11 w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 text-base; }
+  .card { @apply rounded-xl border border-slate-200 bg-white p-3; }
+  .label { @apply mb-1 block text-sm font-bold text-slate-600; }
+}
+
+#print-root { display: none; }
+.receipt { background: #fff; color: #000; line-height: 1.45; overflow-wrap: anywhere; }
+
+@media print {
+  body { background: #fff; }
+  .no-print { display: none !important; }
+  body.printing-sheet #root { display: none; }
+  body.printing-sheet #print-root { display: block; }
+}

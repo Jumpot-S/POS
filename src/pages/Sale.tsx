@@ -1,0 +1,191 @@
+import { useEffect, useRef, useState } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
+import ScanSearch from '../components/ScanSearch'
+import ProductForm from '../components/ProductForm'
+import Checkout from '../components/Checkout'
+import { confirmDialog, Empty, Field, Modal, MoneyInput, NumberInput, promptDialog, run, toast } from '../components/ui'
+import { addLine, addProduct, clearCart, getCart, removeLine, setCart, updateLine, useCart } from '../lib/cart'
+import { lineTotal, totals } from '../lib/calc'
+import { money, qtyText, round3 } from '../lib/money'
+import { thDateTime } from '../lib/date'
+import { getProduct } from '../services/products'
+import { holdBill, listHeld, removeHeld } from '../services/sales'
+import { useProducts, useSettings } from '../hooks'
+import type { CartLine, PackUnit, Product } from '../types'
+
+export default function Sale() {
+  const products = useProducts()
+  const settings = useSettings()
+  const cart = useCart()
+  const held = useLiveQuery(listHeld) ?? []
+  const search = useRef<HTMLInputElement>(null)
+  const [flash, setFlash] = useState('')
+  const [pay, setPay] = useState(false)
+  const [custom, setCustom] = useState(false)
+  const [showHeld, setShowHeld] = useState(false)
+  const [newCode, setNewCode] = useState<string | null>(null)
+  const [editing, setEditing] = useState('')
+  const t = totals(cart, settings.vatMode)
+  const busy = pay || custom || showHeld || newCode !== null || !!editing
+  const active = (products ?? []).filter((p) => p.active)
+  const stockOf = new Map((products ?? []).map((p) => [p.id, p]))
+
+  const add = (p: Product, pack?: PackUnit) => {
+    if (!p.active) return toast('สินค้านี้ปิดขายอยู่', false)
+    const key = addProduct(p, pack)
+    setFlash(key)
+    setTimeout(() => setFlash((k) => (k === key ? '' : k)), 900)
+    const used = getCart().lines.filter((l) => l.productId === p.id).reduce((a, l) => a + l.qty * l.unitQty, 0)
+    if (used > p.stock) toast(`สต็อก ${p.name} ไม่พอ (เหลือ ${qtyText(p.stock)} ${p.baseUnit})`, false)
+  }
+  const unknown = async (code: string) => {
+    if (await confirmDialog('เพิ่มสินค้าใหม่?', `ไม่พบรหัส ${code} ในระบบ`, false)) setNewCode(code)
+  }
+  const hold = async () => {
+    if (!getCart().lines.length) return
+    const label = await promptDialog('พักบิล', 'ชื่อลูกค้าหรือหมายเหตุ (เว้นว่างได้)')
+    if (label === null) return
+    await run(async () => { await holdBill({ createdAt: Date.now(), label, cart: getCart() }); clearCart() }, 'พักบิลแล้ว')
+  }
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (busy) return
+      if (e.key === 'F2') { e.preventDefault(); search.current?.focus() }
+      if (e.key === 'F8') { e.preventDefault(); void hold() }
+      if (e.key === 'F12') { e.preventDefault(); if (getCart().lines.length) setPay(true) }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  })
+
+  return (
+    <div className="grid gap-3 p-3 md:h-dvh md:grid-cols-[1fr_minmax(320px,420px)]">
+      <section className="min-w-0 space-y-3 md:overflow-y-auto">
+        <ScanSearch ref={search} products={active} onPick={add} onUnknown={unknown} scanner={!busy} />
+        <div className="grid grid-cols-3 gap-2 lg:grid-cols-4">
+          {settings.quickKeys.map((id) => active.find((p) => p.id === id)).map((p) => p && (
+            <button key={p.id} className="btn min-h-20 flex-col py-1 leading-tight" onClick={() => add(p)}>
+              {p.image && <img src={p.image} alt="" className="h-10 w-10 rounded object-cover" />}
+              <span className="line-clamp-2 text-sm">{p.name}</span>
+              <span className="text-blue-700">{money(p.price)}</span>
+            </button>
+          ))}
+          <button className="btn min-h-20 border-dashed" onClick={() => setCustom(true)}>＋ สินค้าทั่วไป</button>
+        </div>
+        {products?.length === 0 && <Empty>ยังไม่มีสินค้า ไปที่เมนู "สินค้า" เพื่อเพิ่ม หรือ "ตั้งค่า" เพื่อโหลดข้อมูลตัวอย่าง</Empty>}
+        {!settings.quickKeys.length && !!products?.length && <p className="text-sm text-slate-500">ตั้งปุ่มลัดได้ที่ เพิ่มเติม → ตั้งค่า</p>}
+      </section>
+
+      <section className="card flex min-h-0 flex-col !p-0">
+        <div className="flex items-center justify-between gap-2 border-b p-2">
+          <b>ตะกร้า ({cart.lines.length})</b>
+          <div className="flex gap-2">
+            {held.length > 0 && <button className="btn" onClick={() => setShowHeld(true)}>บิลที่พัก ({held.length})</button>}
+            <button className="btn" disabled={!cart.lines.length} onClick={hold}>พักบิล</button>
+            <button className="btn" disabled={!cart.lines.length} onClick={async () => { if (await confirmDialog('ล้างตะกร้า?')) clearCart() }}>ล้าง</button>
+          </div>
+        </div>
+        <ul className="min-h-0 flex-1 divide-y overflow-y-auto">
+          {cart.lines.map((l) => {
+            const p = stockOf.get(l.productId ?? -1)
+            const used = cart.lines.filter((x) => x.productId === l.productId).reduce((a, x) => a + x.qty * x.unitQty, 0)
+            return (
+              <li key={l.key} className={`p-2 transition-colors ${flash === l.key ? 'bg-yellow-200' : ''}`}>
+                <div className="flex justify-between gap-2">
+                  <button className="min-w-0 text-left" onClick={() => setEditing(l.key)}>
+                    <b>{l.name}</b>
+                    <span className="block text-sm text-slate-500">{l.unitLabel} @ {money(l.unitPrice)}{l.discount > 0 && ` · ลด ${money(l.discount)}`} ✎</span>
+                    {p && used > p.stock && <span className="block text-sm text-red-600">สต็อกไม่พอ (เหลือ {qtyText(p.stock)})</span>}
+                  </button>
+                  <b className="shrink-0 text-lg">{money(lineTotal(l))}</b>
+                </div>
+                <div className="mt-1 flex items-center gap-2">
+                  <button className="btn w-11" aria-label="ลด" onClick={() => (l.qty <= 1 ? removeLine(l.key) : updateLine(l.key, { qty: round3(l.qty - 1) }))}>−</button>
+                  <NumberInput aria-label="จำนวน" className="!w-20 text-center font-bold" value={l.qty}
+                    onValue={(n) => n !== undefined && n > 0 && updateLine(l.key, { qty: l.allowDecimal ? round3(n) : Math.max(1, Math.floor(n)) })} />
+                  <button className="btn w-11" aria-label="เพิ่ม" onClick={() => updateLine(l.key, { qty: round3(l.qty + 1) })}>＋</button>
+                  <button className="btn ml-auto text-red-600" onClick={() => removeLine(l.key)}>ลบ</button>
+                </div>
+              </li>
+            )
+          })}
+          {!cart.lines.length && <Empty>สแกนหรือค้นหาสินค้าเพื่อเริ่มขาย</Empty>}
+        </ul>
+        <div className="space-y-2 border-t p-2">
+          <div className="flex items-center gap-2">
+            <span className="shrink-0">ส่วนลดท้ายบิล</span>
+            <NumberInput aria-label="ส่วนลดท้ายบิล" value={cart.discountValue || undefined} placeholder="0" onValue={(n) => setCart({ ...getCart(), discountValue: n ?? 0 })} />
+            <button className="btn w-16 shrink-0" onClick={() => setCart({ ...cart, discountType: cart.discountType === 'baht' ? 'percent' : 'baht' })}>{cart.discountType === 'baht' ? 'บาท' : '%'}</button>
+          </div>
+          {t.discount > 0 && <div className="flex justify-between text-sm"><span>รวม {money(t.subtotal)}</span><span>ส่วนลด -{money(t.discount)}</span></div>}
+          <div className="hidden items-baseline justify-between md:flex"><b>ยอดสุทธิ</b><b className="text-5xl text-blue-800">{money(t.total)}</b></div>
+          <button className="btn btn-green hidden min-h-14 w-full text-xl md:flex" disabled={!cart.lines.length} onClick={() => setPay(true)}>ชำระเงิน (F12)</button>
+        </div>
+      </section>
+
+      {/* แถบชำระเงินติดล่างบนมือถือ */}
+      <div className="fixed inset-x-0 bottom-16 z-20 flex items-center gap-3 border-t bg-white p-2 shadow-[0_-4px_10px_#0001] md:hidden">
+        <div className="min-w-0 flex-1"><div className="text-xs">ยอดสุทธิ</div><div className="text-3xl font-bold text-blue-800">{money(t.total)}</div></div>
+        <button className="btn btn-green min-h-14 px-8 text-xl" disabled={!cart.lines.length} onClick={() => setPay(true)}>ชำระเงิน</button>
+      </div>
+      <div className="h-16 md:hidden" />
+
+      {pay && <Checkout onClose={() => setPay(false)} />}
+      {custom && <CustomItem onClose={() => setCustom(false)} />}
+      {editing && cart.lines.some((l) => l.key === editing) && <EditLine line={cart.lines.find((l) => l.key === editing)!} onClose={() => setEditing('')} />}
+      {newCode !== null && <ProductForm barcode={newCode} onClose={() => setNewCode(null)} onSaved={(id) => void run(async () => { const p = await getProduct(id); if (p) add(p) })} />}
+      {showHeld && (
+        <Modal title="บิลที่พักไว้" onClose={() => setShowHeld(false)}>
+          <ul className="space-y-2">
+            {held.map((b) => (
+              <li key={b.id} className="card flex items-center gap-2">
+                <div className="min-w-0 flex-1">
+                  <b>{b.label || 'ไม่มีชื่อ'}</b>
+                  <div className="text-sm text-slate-500">{thDateTime(b.createdAt)} · {b.cart.lines.length} รายการ · {money(totals(b.cart, settings.vatMode).total)}</div>
+                </div>
+                <button className="btn btn-primary" onClick={() => run(async () => {
+                  if (getCart().lines.length && !(await confirmDialog('แทนที่ตะกร้าปัจจุบัน?', 'ถ้าต้องการเก็บไว้ ให้พักบิลก่อน'))) return
+                  setCart(b.cart); await removeHeld(b.id!); setShowHeld(false)
+                })}>เรียกคืน</button>
+                <button className="btn text-red-600" onClick={async () => { if (await confirmDialog('ลบบิลที่พัก?')) await run(() => removeHeld(b.id!)) }}>ลบ</button>
+              </li>
+            ))}
+          </ul>
+        </Modal>
+      )}
+    </div>
+  )
+}
+
+function EditLine({ line, onClose }: { line: CartLine; onClose: () => void }) {
+  return (
+    <Modal title={line.name} onClose={onClose}>
+      <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); onClose() }}>
+        <Field label={`จำนวน (${line.unitLabel})`}><NumberInput value={line.qty} onValue={(n) => n && updateLine(line.key, { qty: line.allowDecimal ? round3(n) : Math.max(1, Math.floor(n)) })} /></Field>
+        <Field label="ส่วนลดรายการ (บาท)"><MoneyInput value={line.discount} onValue={(n) => updateLine(line.key, { discount: Math.min(n ?? 0, Math.round(line.unitPrice * line.qty)) })} /></Field>
+        <button className="btn btn-primary w-full">ตกลง</button>
+      </form>
+    </Modal>
+  )
+}
+
+function CustomItem({ onClose }: { onClose: () => void }) {
+  const [name, setName] = useState('')
+  const [price, setPrice] = useState<number>()
+  return (
+    <Modal title="สินค้าทั่วไป (ไม่ตัดสต็อก)" onClose={onClose}>
+      <form className="space-y-3" onSubmit={(e) => {
+        e.preventDefault()
+        if (!price) return toast('กรุณาใส่ราคา', false)
+        const n = name.trim() || 'สินค้าทั่วไป'
+        addLine({ key: `x:${n}:${price}`, productId: null, name: n, unitLabel: 'ชิ้น', unitQty: 1, qty: 1, unitPrice: price, discount: 0, allowDecimal: false })
+        onClose()
+      }}>
+        <Field label="ชื่อ"><input className="input" value={name} placeholder="สินค้าทั่วไป" onChange={(e) => setName(e.target.value)} /></Field>
+        <Field label="ราคา (บาท)"><MoneyInput autoFocus value={price} onValue={setPrice} /></Field>
+        <button className="btn btn-primary w-full">เพิ่มลงตะกร้า</button>
+      </form>
+    </Modal>
+  )
+}
