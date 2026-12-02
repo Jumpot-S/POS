@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import ScanSearch from '../components/ScanSearch'
+import ProductGrid from '../components/ProductGrid'
 import ProductForm from '../components/ProductForm'
 import Checkout from '../components/Checkout'
 import { confirmDialog, Empty, Field, Modal, MoneyInput, NumberInput, promptDialog, run, toast } from '../components/ui'
@@ -25,6 +26,8 @@ export default function Sale() {
   const [showHeld, setShowHeld] = useState(false)
   const [newCode, setNewCode] = useState<string | null>(null)
   const [editing, setEditing] = useState('')
+  const [cartOpen, setCartOpen] = useState(false) // มือถือ: ตะกร้าเปิดเป็นหน้าซ้อน
+  const count = round3(cart.lines.reduce((a, l) => a + l.qty, 0))
   const t = totals(cart, settings.vatMode)
   const busy = pay || custom || showHeld || newCode !== null || !!editing
   const active = (products ?? []).filter((p) => p.active)
@@ -63,23 +66,14 @@ export default function Sale() {
     <div className="grid gap-3 p-3 md:h-dvh md:grid-cols-[1fr_minmax(320px,420px)]">
       <section className="min-w-0 space-y-3 md:overflow-y-auto">
         <ScanSearch ref={search} products={active} onPick={add} onUnknown={unknown} scanner={!busy} />
-        <div className="grid grid-cols-3 gap-2 lg:grid-cols-4">
-          {settings.quickKeys.map((id) => active.find((p) => p.id === id)).map((p) => p && (
-            <button key={p.id} className="btn min-h-20 flex-col py-1 leading-tight" onClick={() => add(p)}>
-              {p.image && <img src={p.image} alt="" className="h-10 w-10 rounded object-cover" />}
-              <span className="line-clamp-2 text-sm">{p.name}</span>
-              <span className="text-blue-700">{money(p.price)}</span>
-            </button>
-          ))}
-          <button className="btn min-h-20 border-dashed" onClick={() => setCustom(true)}>＋ สินค้าทั่วไป</button>
-        </div>
+        <ProductGrid products={active} quickKeys={settings.quickKeys} onAdd={add} onCustom={() => setCustom(true)} />
         {products?.length === 0 && <Empty>ยังไม่มีสินค้า ไปที่เมนู "สินค้า" เพื่อเพิ่ม หรือ "ตั้งค่า" เพื่อโหลดข้อมูลตัวอย่าง</Empty>}
-        {!settings.quickKeys.length && !!products?.length && <p className="text-sm text-slate-500">ตั้งปุ่มลัดได้ที่ เพิ่มเติม → ตั้งค่า</p>}
       </section>
 
-      <section className="card flex min-h-0 flex-col !p-0">
+      <section aria-label="ตะกร้า" className={`min-h-0 flex-col bg-white md:flex md:rounded-xl md:border md:border-slate-200 ${cartOpen ? 'fixed inset-x-0 top-0 bottom-16 z-20 flex' : 'hidden'}`}>
         <div className="flex items-center justify-between gap-2 border-b p-2">
-          <b>ตะกร้า ({cart.lines.length})</b>
+          <button className="btn md:hidden" onClick={() => setCartOpen(false)}>← เลือกต่อ</button>
+          <b className="hidden md:inline">ตะกร้า ({cart.lines.length})</b>
           <div className="flex gap-2">
             {held.length > 0 && <button className="btn" onClick={() => setShowHeld(true)}>บิลที่พัก ({held.length})</button>}
             <button className="btn" disabled={!cart.lines.length} onClick={hold}>พักบิล</button>
@@ -119,16 +113,21 @@ export default function Sale() {
             <button className="btn w-16 shrink-0" onClick={() => setCart({ ...cart, discountType: cart.discountType === 'baht' ? 'percent' : 'baht' })}>{cart.discountType === 'baht' ? 'บาท' : '%'}</button>
           </div>
           {t.discount > 0 && <div className="flex justify-between text-sm"><span>รวม {money(t.subtotal)}</span><span>ส่วนลด -{money(t.discount)}</span></div>}
-          <div className="hidden items-baseline justify-between md:flex"><b>ยอดสุทธิ</b><b className="text-5xl text-blue-800">{money(t.total)}</b></div>
-          <button className="btn btn-green hidden min-h-14 w-full text-xl md:flex" disabled={!cart.lines.length} onClick={() => setPay(true)}>ชำระเงิน (F12)</button>
+          <div className="flex items-baseline justify-between"><b>ยอดสุทธิ</b><b className="text-5xl text-blue-800">{money(t.total)}</b></div>
+          <button className="btn btn-green min-h-14 w-full text-xl" disabled={!cart.lines.length} onClick={() => setPay(true)}>ชำระเงิน<span className="hidden md:inline"> (F12)</span></button>
         </div>
       </section>
 
-      {/* แถบชำระเงินติดล่างบนมือถือ */}
-      <div className="fixed inset-x-0 bottom-16 z-20 flex items-center gap-3 border-t bg-white p-2 shadow-[0_-4px_10px_#0001] md:hidden">
-        <div className="min-w-0 flex-1"><div className="text-xs">ยอดสุทธิ</div><div className="text-3xl font-bold text-blue-800">{money(t.total)}</div></div>
-        <button className="btn btn-green min-h-14 px-8 text-xl" disabled={!cart.lines.length} onClick={() => setPay(true)}>ชำระเงิน</button>
-      </div>
+      {/* แถบล่างบนมือถือ */}
+      {!cartOpen && (
+        <div className="fixed inset-x-0 bottom-16 z-20 flex items-center gap-2 border-t bg-white p-2 shadow-[0_-4px_10px_#0001] md:hidden">
+          <button className="btn min-h-14 min-w-0 flex-1 justify-between" onClick={() => setCartOpen(true)}>
+            <span className="whitespace-nowrap">🛒 {qtyText(count)} ▲</span>
+            <span className="text-2xl text-blue-800">{money(t.total)}</span>
+          </button>
+          <button className="btn btn-green min-h-14 px-5 text-xl" disabled={!cart.lines.length} onClick={() => setPay(true)}>ชำระเงิน</button>
+        </div>
+      )}
       <div className="h-16 md:hidden" />
 
       {pay && <Checkout onClose={() => setPay(false)} />}

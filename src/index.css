@@ -7,6 +7,7 @@
 @theme { --font-sans: 'Sarabun', system-ui, sans-serif; }
 
 @layer base {
+  *, ::before, ::after { border-color: var(--color-slate-200); }
   body { @apply bg-slate-100 text-slate-900; -webkit-tap-highlight-color: transparent; }
   button, [role='button'], select, a.btn { cursor: pointer; }
 }
