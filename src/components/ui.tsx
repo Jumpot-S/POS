@@ -116,8 +116,8 @@ export function Overlays() {
 }
 
 /* ---------- ช่องตัวเลข ---------- */
-type NumProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'> & { value: number | undefined; onValue: (n: number | undefined) => void }
-export function NumberInput({ value, onValue, className = '', ...rest }: NumProps) {
+type NumProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'> & { value: number | undefined; onValue: (n: number | undefined) => void; limit?: number }
+export function NumberInput({ value, onValue, className = '', limit, ...rest }: NumProps) {
   const [text, setText] = useState(value === undefined ? '' : String(value))
   useEffect(() => {
     const cur = text === '' ? undefined : Number(text)
@@ -128,8 +128,11 @@ export function NumberInput({ value, onValue, className = '', ...rest }: NumProp
       onChange={(e) => {
         const t = e.target.value.replace(/,/g, '')
         if (!/^\d*\.?\d*$/.test(t)) return
-        setText(t)
-        onValue(t === '' || t === '.' ? undefined : Number(t))
+        let n = t === '' || t === '.' ? undefined : Number(t)
+        const over = limit !== undefined && n !== undefined && n > limit
+        if (over) { n = limit; toast(`ใส่ได้สูงสุด ${limit}`, false) }
+        setText(over ? String(limit) : t)
+        onValue(n)
       }} />
   )
 }

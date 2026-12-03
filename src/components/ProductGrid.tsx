@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { useCategories } from '../hooks'
 import { removeLine, updateLine, useCart } from '../lib/cart'
 import { money, qtyText, round3 } from '../lib/money'
+import { remaining } from '../lib/limit'
 import { packPrice } from '../lib/units'
 import type { PackUnit, Product } from '../types'
 
@@ -14,9 +15,10 @@ interface Props {
   quickKeys: number[]
   onAdd: (p: Product, pack?: PackUnit) => void
   onCustom: () => void
+  allowNegative: boolean
 }
 
-export default function ProductGrid({ products, quickKeys, onAdd, onCustom }: Props) {
+export default function ProductGrid({ products, quickKeys, onAdd, onCustom, allowNegative }: Props) {
   const categories = useCategories()
   const cart = useCart()
   const [picked, setPicked] = useState(remembered)
@@ -50,18 +52,23 @@ export default function ProductGrid({ products, quickKeys, onAdd, onCustom }: Pr
           const lines = cart.lines.filter((l) => l.productId === p.id)
           const count = round3(lines.reduce((a, l) => a + l.qty, 0))
           const last = lines.at(-1)
+          const left = allowNegative ? Infinity : remaining(p, cart.lines)
+          const locked = p.allowDecimal ? left <= 0 : left < 1
+          const out = !allowNegative && p.stock <= 0
           return (
             <div key={p.id} className={`relative flex flex-col overflow-hidden rounded-xl border bg-white ${count ? 'border-blue-700 ring-2 ring-blue-700' : 'border-slate-200'}`}>
-              <button type="button" className="flex flex-1 flex-col items-center p-1 text-center leading-tight active:bg-blue-100" onClick={() => onAdd(p)}>
+              <button type="button" disabled={locked} className={`flex flex-1 flex-col items-center p-1 text-center leading-tight active:bg-blue-100 disabled:cursor-not-allowed disabled:bg-slate-100 ${locked ? 'opacity-50' : ''}`} onClick={() => onAdd(p)}>
                 {p.image
                   ? <img src={p.image} alt="" className="h-20 w-full object-contain" />
                   : <span aria-hidden className="grid h-20 w-full place-items-center rounded-lg bg-blue-50 text-3xl font-bold text-blue-800">{[...p.name][0]}</span>}
                 <span className="mt-1 line-clamp-2 text-sm font-bold">{p.name}</span>
                 <span className="mt-auto text-lg font-bold text-blue-800">{money(p.price)}</span>
-                <span className={`text-xs ${p.stock <= p.minStock ? 'text-red-600' : 'text-slate-500'}`}>เหลือ {qtyText(p.stock)} {p.baseUnit}</span>
+                {locked
+                  ? <span className="rounded bg-red-600 px-2 text-sm font-bold text-white">{out ? 'หมด' : 'ครบสต็อกแล้ว'}</span>
+                  : <span className={`text-xs ${p.stock <= p.minStock ? 'text-red-600' : 'text-slate-500'}`}>เหลือ {qtyText(p.stock)} {p.baseUnit}</span>}
               </button>
               {p.packUnits.map((u) => (
-                <button key={u.name} type="button" className="min-h-11 border-t text-sm font-bold active:bg-blue-100" onClick={() => onAdd(p, u)}>
+                <button key={u.name} type="button" disabled={left < u.qty} className="min-h-11 border-t text-sm font-bold active:bg-blue-100 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400" onClick={() => onAdd(p, u)}>
                   ＋{u.name} {money(packPrice(p, u))}
                 </button>
               ))}

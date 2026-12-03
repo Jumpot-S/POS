@@ -8,6 +8,8 @@ import { confirmDialog, Empty, Field, Modal, MoneyInput, NumberInput, promptDial
 import { addLine, addProduct, clearCart, getCart, removeLine, setCart, updateLine, useCart } from '../lib/cart'
 import { lineTotal, totals } from '../lib/calc'
 import { money, qtyText, round3 } from '../lib/money'
+import { maxQty, remaining } from '../lib/limit'
+import { beep } from '../lib/sound'
 import { thDateTime } from '../lib/date'
 import { getProduct } from '../services/products'
 import { holdBill, listHeld, removeHeld } from '../services/sales'
@@ -32,14 +34,34 @@ export default function Sale() {
   const busy = pay || custom || showHeld || newCode !== null || !!editing
   const active = (products ?? []).filter((p) => p.active)
   const stockOf = new Map((products ?? []).map((p) => [p.id, p]))
+  /** จำนวนสูงสุดของรายการในตะกร้า (undefined = ไม่จำกัด) */
+  const limitOf = (l: CartLine) => {
+    const p = stockOf.get(l.productId ?? -1)
+    return settings.allowNegative || !p ? undefined : maxQty(p, cart.lines, l)
+  }
+  // เช่น บิลที่พักไว้ แต่ของถูกขายไปแล้ว
+  const short = cart.lines.some((l) => { const m = limitOf(l); return m !== undefined && l.qty > m })
 
   const add = (p: Product, pack?: PackUnit) => {
     if (!p.active) return toast('สินค้านี้ปิดขายอยู่', false)
-    const key = addProduct(p, pack)
+    let qty = 1
+    if (!settings.allowNegative) {
+      const left = remaining(p, getCart().lines)
+      const need = pack?.qty ?? 1
+      if (left < need) {
+        // สินค้าชั่งกิโลที่เหลือไม่ถึง 1 หน่วย ใส่เท่าที่เหลือ
+        if (!pack && p.allowDecimal && left > 0) qty = left
+        else {
+          beep(false)
+          return toast(p.stock <= 0 ? `${p.name} หมดแล้ว` : `${p.name} เหลือไม่พอ (สต็อก ${qtyText(p.stock)} ${p.baseUnit})`, false)
+        }
+      }
+    }
+    const key = addProduct(p, pack, qty)
     setFlash(key)
     setTimeout(() => setFlash((k) => (k === key ? '' : k)), 900)
     const used = getCart().lines.filter((l) => l.productId === p.id).reduce((a, l) => a + l.qty * l.unitQty, 0)
-    if (used > p.stock) toast(`สต็อก ${p.name} ไม่พอ (เหลือ ${qtyText(p.stock)} ${p.baseUnit})`, false)
+    if (settings.allowNegative && used > p.stock) toast(`สต็อก ${p.name} ไม่พอ (เหลือ ${qtyText(p.stock)} ${p.baseUnit})`, false)
   }
   const unknown = async (code: string) => {
     if (await confirmDialog('เพิ่มสินค้าใหม่?', `ไม่พบรหัส ${code} ในระบบ`, false)) setNewCode(code)
@@ -56,7 +78,7 @@ export default function Sale() {
       if (busy) return
       if (e.key === 'F2') { e.preventDefault(); search.current?.focus() }
       if (e.key === 'F8') { e.preventDefault(); void hold() }
-      if (e.key === 'F12') { e.preventDefault(); if (getCart().lines.length) setPay(true) }
+      if (e.key === 'F12') { e.preventDefault(); if (getCart().lines.length && !short) setPay(true) }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -66,7 +88,7 @@ export default function Sale() {
     <div className="grid gap-3 p-3 md:h-dvh md:grid-cols-[1fr_minmax(320px,420px)]">
       <section className="min-w-0 space-y-3 md:overflow-y-auto">
         <ScanSearch ref={search} products={active} onPick={add} onUnknown={unknown} scanner={!busy} />
-        <ProductGrid products={active} quickKeys={settings.quickKeys} onAdd={add} onCustom={() => setCustom(true)} />
+        <ProductGrid allowNegative={settings.allowNegative} products={active} quickKeys={settings.quickKeys} onAdd={add} onCustom={() => setCustom(true)} />
         {products?.length === 0 && <Empty>ยังไม่มีสินค้า ไปที่เมนู "สินค้า" เพื่อเพิ่ม หรือ "ตั้งค่า" เพื่อโหลดข้อมูลตัวอย่าง</Empty>}
       </section>
 
@@ -96,9 +118,9 @@ export default function Sale() {
                 </div>
                 <div className="mt-1 flex items-center gap-2">
                   <button className="btn w-11" aria-label="ลด" onClick={() => (l.qty <= 1 ? removeLine(l.key) : updateLine(l.key, { qty: round3(l.qty - 1) }))}>−</button>
-                  <NumberInput aria-label="จำนวน" className="!w-20 text-center font-bold" value={l.qty}
+                  <NumberInput aria-label="จำนวน" className="!w-20 text-center font-bold" value={l.qty} limit={limitOf(l) || undefined}
                     onValue={(n) => n !== undefined && n > 0 && updateLine(l.key, { qty: l.allowDecimal ? round3(n) : Math.max(1, Math.floor(n)) })} />
-                  <button className="btn w-11" aria-label="เพิ่ม" onClick={() => updateLine(l.key, { qty: round3(l.qty + 1) })}>＋</button>
+                  <button className="btn w-11" aria-label="เพิ่ม" disabled={l.qty + 1 > (limitOf(l) ?? Infinity)} onClick={() => updateLine(l.key, { qty: round3(l.qty + 1) })}>＋</button>
                   <button className="btn ml-auto text-red-600" onClick={() => removeLine(l.key)}>ลบ</button>
                 </div>
               </li>
@@ -114,7 +136,8 @@ export default function Sale() {
           </div>
           {t.discount > 0 && <div className="flex justify-between text-sm"><span>รวม {money(t.subtotal)}</span><span>ส่วนลด -{money(t.discount)}</span></div>}
           <div className="flex items-baseline justify-between"><b>ยอดสุทธิ</b><b className="text-5xl text-blue-800">{money(t.total)}</b></div>
-          <button className="btn btn-green min-h-14 w-full text-xl" disabled={!cart.lines.length} onClick={() => setPay(true)}>ชำระเงิน<span className="hidden md:inline"> (F12)</span></button>
+          {short && <p className="font-bold text-red-600">มีรายการเกินสต็อก กรุณาลดจำนวนหรือลบออก</p>}
+          <button className="btn btn-green min-h-14 w-full text-xl" disabled={!cart.lines.length || short} onClick={() => setPay(true)}>ชำระเงิน<span className="hidden md:inline"> (F12)</span></button>
         </div>
       </section>
 
@@ -125,14 +148,14 @@ export default function Sale() {
             <span className="whitespace-nowrap">🛒 {qtyText(count)} ▲</span>
             <span className="text-2xl text-blue-800">{money(t.total)}</span>
           </button>
-          <button className="btn btn-green min-h-14 px-5 text-xl" disabled={!cart.lines.length} onClick={() => setPay(true)}>ชำระเงิน</button>
+          <button className="btn btn-green min-h-14 px-5 text-xl" disabled={!cart.lines.length} onClick={() => (short ? setCartOpen(true) : setPay(true))}>ชำระเงิน</button>
         </div>
       )}
       <div className="h-16 md:hidden" />
 
       {pay && <Checkout onClose={() => setPay(false)} />}
       {custom && <CustomItem onClose={() => setCustom(false)} />}
-      {editing && cart.lines.some((l) => l.key === editing) && <EditLine line={cart.lines.find((l) => l.key === editing)!} onClose={() => setEditing('')} />}
+      {editing && cart.lines.some((l) => l.key === editing) && <EditLine limit={limitOf(cart.lines.find((l) => l.key === editing)!)} line={cart.lines.find((l) => l.key === editing)!} onClose={() => setEditing('')} />}
       {newCode !== null && <ProductForm barcode={newCode} onClose={() => setNewCode(null)} onSaved={(id) => void run(async () => { const p = await getProduct(id); if (p) add(p) })} />}
       {showHeld && (
         <Modal title="บิลที่พักไว้" onClose={() => setShowHeld(false)}>
@@ -157,11 +180,11 @@ export default function Sale() {
   )
 }
 
-function EditLine({ line, onClose }: { line: CartLine; onClose: () => void }) {
+function EditLine({ line, limit, onClose }: { line: CartLine; limit?: number; onClose: () => void }) {
   return (
     <Modal title={line.name} onClose={onClose}>
       <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); onClose() }}>
-        <Field label={`จำนวน (${line.unitLabel})`}><NumberInput value={line.qty} onValue={(n) => n && updateLine(line.key, { qty: line.allowDecimal ? round3(n) : Math.max(1, Math.floor(n)) })} /></Field>
+        <Field label={`จำนวน (${line.unitLabel})`}><NumberInput limit={limit || undefined} value={line.qty} onValue={(n) => n && updateLine(line.key, { qty: line.allowDecimal ? round3(n) : Math.max(1, Math.floor(n)) })} /></Field>
         <Field label="ส่วนลดรายการ (บาท)"><MoneyInput value={line.discount} onValue={(n) => updateLine(line.key, { discount: Math.min(n ?? 0, Math.round(line.unitPrice * line.qty)) })} /></Field>
         <button className="btn btn-primary w-full">ตกลง</button>
       </form>

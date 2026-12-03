@@ -28,14 +28,14 @@ export function addLine(line: CartLine) {
   })
   return line.key
 }
-export const addProduct = (p: Product, pack?: PackUnit) =>
+export const addProduct = (p: Product, pack?: PackUnit, qty = 1) =>
   addLine({
     key: `${p.id}:${pack?.name ?? ''}`,
     productId: p.id!,
     name: p.name,
     unitLabel: pack?.name ?? p.baseUnit,
     unitQty: pack?.qty ?? 1,
-    qty: 1,
+    qty,
     unitPrice: pack ? packPrice(p, pack) : p.price,
     discount: 0,
     allowDecimal: !pack && p.allowDecimal,
