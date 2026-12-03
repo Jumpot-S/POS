@@ -1,5 +1,6 @@
 node_modules
 dist
+dist-lan
 package-lock.json
 public/*.png
 public/favicon.ico

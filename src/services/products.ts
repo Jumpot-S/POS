@@ -1,5 +1,6 @@
 import { db, AppError } from './db'
 import type { Category, PackUnit, Product } from '../types'
+import { matches } from '../lib/match'
 import { randomInternalCode } from '../lib/barcode'
 import { round3 } from '../lib/money'
 
@@ -12,10 +13,7 @@ export async function findByBarcode(code: string): Promise<{ product: Product; p
   return { product, pack: product.packUnits.find((u) => u.barcode === code.trim()) }
 }
 
-export function matches(p: Product, q: string) {
-  const s = q.trim().toLowerCase()
-  return !s || s.split(/\s+/).every((w) => p.name.toLowerCase().includes(w)) || p.allBarcodes.some((b) => b.toLowerCase().includes(s))
-}
+export { matches }
 
 export type ProductInput = Omit<Product, 'allBarcodes' | 'updatedAt'>
 

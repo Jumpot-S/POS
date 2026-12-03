@@ -8,6 +8,7 @@ import { getSale, voidSale } from '../services/sales'
 import { getSettings } from '../services/settings'
 import { printElement } from '../lib/print'
 import { download } from '../lib/files'
+import { isStaff } from '../lib/role'
 
 export default function ReceiptPage() {
   const { id } = useParams()
@@ -64,7 +65,7 @@ export default function ReceiptPage() {
       </div>
       {sale.status === 'void'
         ? <p className="text-center text-red-600">ยกเลิกแล้ว: {sale.voidReason}</p>
-        : <div className="no-print text-center"><button className="btn text-red-600" onClick={cancel}>ยกเลิกบิลนี้</button></div>}
+        : !isStaff() && <div className="no-print text-center"><button className="btn text-red-600" onClick={cancel}>ยกเลิกบิลนี้</button></div>}
     </div>
   )
 }

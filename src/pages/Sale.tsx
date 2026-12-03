@@ -10,6 +10,7 @@ import { lineTotal, totals } from '../lib/calc'
 import { money, qtyText, round3 } from '../lib/money'
 import { maxQty, remaining } from '../lib/limit'
 import { beep } from '../lib/sound'
+import { isStaff } from '../lib/role'
 import { thDateTime } from '../lib/date'
 import { getProduct } from '../services/products'
 import { holdBill, listHeld, removeHeld } from '../services/sales'
@@ -64,6 +65,7 @@ export default function Sale() {
     if (settings.allowNegative && used > p.stock) toast(`สต็อก ${p.name} ไม่พอ (เหลือ ${qtyText(p.stock)} ${p.baseUnit})`, false)
   }
   const unknown = async (code: string) => {
+    if (isStaff()) return toast(`ไม่พบรหัส ${code} กรุณาแจ้งเจ้าของร้าน`, false)
     if (await confirmDialog('เพิ่มสินค้าใหม่?', `ไม่พบรหัส ${code} ในระบบ`, false)) setNewCode(code)
   }
   const hold = async () => {

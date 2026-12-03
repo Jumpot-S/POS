@@ -22,7 +22,7 @@ export default function Bills() {
         {rows?.map((s) => (
           <li key={s.id}>
             <Link to={`/receipt/${s.id}`} className="flex min-h-11 justify-between gap-2 p-2 hover:bg-blue-50">
-              <span><b>{s.receiptNo}</b>{s.status === 'void' && <span className="ml-2 font-bold text-red-600">ยกเลิก</span>}<span className="block text-sm text-slate-500">{thDateTime(s.createdAt)} · {s.items.length} รายการ</span></span>
+              <span><b>{s.receiptNo}</b>{s.status === 'void' && <span className="ml-2 font-bold text-red-600">ยกเลิก</span>}<span className="block text-sm text-slate-500">{thDateTime(s.createdAt)} · {s.items.length} รายการ{s.cashier && ` · ${s.cashier}`}</span></span>
               <b className={s.status === 'void' ? 'text-slate-400 line-through' : ''}>{money(s.total)}</b>
             </Link>
           </li>

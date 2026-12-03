@@ -6,6 +6,8 @@ import { Overlays } from './components/ui'
 import { needsBackup } from './services/backup'
 import { useSettings } from './hooks'
 import { setSoundEnabled } from './lib/sound'
+import { isStaff, session } from './lib/role'
+import Users from './pages/Users'
 import Sale from './pages/Sale'
 import Stock from './pages/Stock'
 import Products from './pages/Products'
@@ -36,8 +38,12 @@ function UpdateBanner() {
   )
 }
 
+const staffNav = ['/', '/products', '/more']
+
 export default function App() {
   const settings = useSettings()
+  const staff = isStaff()
+  const items = staff ? nav.filter((n) => staffNav.includes(n.to)) : nav
   const { pathname } = useLocation()
   const [now, setNow] = useState(Date.now())
   const remind = useLiveQuery(() => needsBackup(settings.lastBackupAt), [settings.lastBackupAt, now])
@@ -47,9 +53,9 @@ export default function App() {
 
   return (
     <div className="flex min-h-dvh flex-col md:flex-row">
-      <nav className="no-print fixed inset-x-0 bottom-0 z-30 grid h-16 grid-cols-5 border-t bg-white pb-[env(safe-area-inset-bottom)] md:sticky md:top-0 md:flex md:h-dvh md:w-28 md:shrink-0 md:flex-col md:border-t-0 md:border-r">
+      <nav className="no-print fixed inset-x-0 bottom-0 z-30 grid h-16 auto-cols-fr grid-flow-col border-t bg-white pb-[env(safe-area-inset-bottom)] md:sticky md:top-0 md:flex md:h-dvh md:w-28 md:shrink-0 md:flex-col md:border-t-0 md:border-r">
         <div className="hidden truncate p-3 text-center font-bold text-blue-800 md:block">{settings.shopName}</div>
-        {nav.map((n) => (
+        {items.map((n) => (
           <NavLink key={n.to} to={n.to} end={n.to === '/'} className={({ isActive }) => `flex flex-col items-center justify-center text-sm md:min-h-20 ${isActive ? 'bg-blue-50 font-bold text-blue-800' : 'text-slate-600'}`}>
             <span className="text-xl">{n.icon}</span>{n.label}
           </NavLink>
@@ -63,13 +69,14 @@ export default function App() {
         <Suspense fallback={<p className="p-6">กำลังโหลด…</p>}>
           <Routes>
             <Route path="/" element={<Sale />} />
-            <Route path="/stock" element={<Stock />} />
+            {!staff && <Route path="/stock" element={<Stock />} />}
             <Route path="/products" element={<Products />} />
-            <Route path="/reports" element={<Reports />} />
+            {!staff && <Route path="/reports" element={<Reports />} />}
             <Route path="/more" element={<More />} />
             <Route path="/bills" element={<Bills />} />
             <Route path="/receipt/:id" element={<ReceiptPage />} />
-            <Route path="/settings" element={<SettingsPage />} />
+            {!staff && <Route path="/settings" element={<SettingsPage />} />}
+            {session.role === 'owner' && <Route path="/users" element={<Users />} />}
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </Suspense>

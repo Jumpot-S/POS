@@ -1,0 +1,32 @@
+name: LAN build
+
+on:
+  push:
+    branches: [lan]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install
+      - run: npm test
+      - run: npm run build:lan
+      - run: npm run test:lan
+      - if: matrix.os == 'ubuntu-latest'
+        run: cp lan/* dist-lan/
+      - if: matrix.os == 'ubuntu-latest'
+        uses: actions/upload-artifact@v4
+        with:
+          name: POS-LAN-windows
+          path: dist-lan

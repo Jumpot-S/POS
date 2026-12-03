@@ -44,6 +44,8 @@ export interface Sale {
   payments: Payment[]
   cashReceived: number
   change: number
+  cashier?: string // โหมด LAN
+  voidedBy?: string
   voidReason?: string
   voidedAt?: number
 }

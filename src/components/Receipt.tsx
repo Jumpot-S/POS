@@ -39,6 +39,7 @@ const Receipt = forwardRef<HTMLDivElement, { sale: Sale; settings: Settings; cop
       <Hr />
       <div>เลขที่ {sale.receiptNo}</div>
       <div>{thDateTime(sale.createdAt)}</div>
+      {sale.cashier && <div>พนักงานขาย {sale.cashier}</div>}
       <Hr />
       {sale.items.map((i, n) => (
         <div key={n}>

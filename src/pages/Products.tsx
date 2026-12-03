@@ -7,6 +7,7 @@ import { downloadTemplate, exportProducts, importProducts } from '../services/ex
 import { useCategories, useProducts } from '../hooks'
 import { money } from '../lib/money'
 import { stockText } from '../lib/units'
+import { isStaff } from '../lib/role'
 import type { Product } from '../types'
 
 export default function Products() {
@@ -22,7 +23,7 @@ export default function Products() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-3 p-3">
-      <div className="flex flex-wrap gap-2">
+      <div className={isStaff() ? 'hidden' : 'flex flex-wrap gap-2'}>
         <button className="btn btn-primary" onClick={() => setEditing({})}>＋ เพิ่มสินค้า</button>
         <button className="btn" onClick={() => setScan(!scan)}>📷 สแกนเพิ่ม/ค้นหา</button>
         <label className="btn cursor-pointer">นำเข้า Excel
@@ -41,7 +42,7 @@ export default function Products() {
       </div>
       {/* เครื่องสแกนทำงานตลอด ส่วนกล่องค้นหา/กล้องแสดงเมื่อกดปุ่ม */}
       <div className={scan ? '' : 'hidden'}>
-        <ScanSearch autoFocus={false} products={products ?? []} scanner={!editing} onPick={(p) => setEditing({ product: p })} onUnknown={(barcode) => setEditing({ barcode })} />
+        <ScanSearch autoFocus={false} products={products ?? []} scanner={!editing && !isStaff()} onPick={(p) => setEditing({ product: p })} onUnknown={(barcode) => setEditing({ barcode })} />
       </div>
       <div className="grid grid-cols-2 gap-2 md:grid-cols-[1fr_auto_auto]">
         <input className="input col-span-2 md:col-span-1" type="search" placeholder="ค้นหาชื่อหรือบาร์โค้ด" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -55,7 +56,7 @@ export default function Products() {
       <ul className="card divide-y !p-0">
         {list.map((p) => (
           <li key={p.id}>
-            <button className="flex w-full items-center gap-3 p-2 text-left hover:bg-blue-50" onClick={() => setEditing({ product: p })}>
+            <button className="flex w-full items-center gap-3 p-2 text-left hover:bg-blue-50" disabled={isStaff()} onClick={() => setEditing({ product: p })}>
               {p.image ? <img src={p.image} alt="" className="size-12 rounded object-cover" /> : <span className="grid size-12 shrink-0 place-items-center rounded bg-slate-100">🏷️</span>}
               <span className="min-w-0 flex-1">
                 <b>{p.name}</b>{!p.active && <span className="ml-2 text-xs text-slate-500">(ปิดขาย)</span>}

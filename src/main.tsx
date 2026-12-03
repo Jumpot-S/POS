@@ -2,6 +2,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { HashRouter } from 'react-router-dom'
 import App from './App'
+import Root from './Root'
 import { ErrorBoundary } from './components/ui'
 import './lib/install'
 import { unlockAudio } from './lib/sound'
@@ -14,7 +15,9 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ErrorBoundary>
       <HashRouter>
-        <App />
+        <Root>
+          <App />
+        </Root>
       </HashRouter>
     </ErrorBoundary>
   </StrictMode>,

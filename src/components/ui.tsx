@@ -1,5 +1,6 @@
 import { Component, useEffect, useRef, useState, useSyncExternalStore, type InputHTMLAttributes, type ReactNode } from 'react'
 import { AppError } from '../services/db'
+import { session } from '../lib/role'
 import { getSettings, hashPin } from '../services/settings'
 
 /* ---------- store เล็กๆ ---------- */
@@ -71,6 +72,11 @@ export const promptDialog = (title: string, message?: string) => ask({ title, me
 
 /** คืน true ถ้าไม่ได้ตั้ง PIN หรือกรอกถูก */
 export async function requirePin(why = 'ใส่ PIN เจ้าของร้าน') {
+  if (session.role) {
+    if (session.role === 'owner') return true
+    toast('เฉพาะเจ้าของร้าน', false)
+    return false
+  }
   const { pinHash } = await getSettings()
   if (!pinHash) return true
   const pin = await ask({ title: why, input: 'pin' })

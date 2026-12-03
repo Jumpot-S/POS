@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { Link } from 'react-router-dom'
 import { canInstall, onInstallChange, promptInstall } from '../lib/install'
+import { isStaff, session } from '../lib/role'
 
 export default function More() {
   const installable = useSyncExternalStore(onInstallChange, canInstall)
@@ -8,7 +9,9 @@ export default function More() {
   return (
     <div className="mx-auto max-w-xl space-y-3 p-3">
       <Link to="/bills" className="btn min-h-16 w-full text-lg">🧾 บิลย้อนหลัง / ยกเลิกบิล</Link>
-      <Link to="/settings" className="btn min-h-16 w-full text-lg">⚙️ ตั้งค่า และสำรองข้อมูล</Link>
+      {!isStaff() && <Link to="/settings" className="btn min-h-16 w-full text-lg">⚙️ ตั้งค่า และสำรองข้อมูล</Link>}
+      {session.role === 'owner' && <Link to="/users" className="btn min-h-16 w-full text-lg">👥 ผู้ใช้และสิทธิ์</Link>}
+      {session.logout && <button className="btn min-h-16 w-full text-lg" onClick={session.logout}>🚪 ออกจากระบบ ({session.name})</button>}
       {installable && <button className="btn btn-primary min-h-16 w-full text-lg" onClick={promptInstall}>⬇️ ติดตั้งแอปลงเครื่องนี้</button>}
       {!standalone && (
         <div className="card space-y-1">

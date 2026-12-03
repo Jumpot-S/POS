@@ -8,6 +8,7 @@ import { deleteCategory, saveCategory } from '../services/products'
 import { useCategories, useProducts, useSettings } from '../hooks'
 import { download, shrinkImage } from '../lib/files'
 import { clearCart } from '../lib/cart'
+import { session } from '../lib/role'
 import { dayKey, thDateTime } from '../lib/date'
 import type { Settings } from '../types'
 
@@ -107,13 +108,13 @@ function Body() {
         <button className="btn" onClick={async () => { const name = await promptDialog('ชื่อหมวดหมู่ใหม่'); if (name) await run(() => saveCategory({ name, sortOrder: categories.length })) }}>＋ เพิ่มหมวด</button>
       </Section>
 
-      <Section title="PIN เจ้าของร้าน">
+      {!session.role && <Section title="PIN เจ้าของร้าน">
         <p className="text-sm text-slate-500">ใช้เมื่อยกเลิกบิล ดูต้นทุน/กำไร แก้ราคา และเข้าหน้าตั้งค่า</p>
         <div className="flex gap-2">
           <button className="btn btn-primary" onClick={setPin}>{f.pinHash ? 'เปลี่ยน PIN' : 'ตั้ง PIN'}</button>
           {f.pinHash && <button className="btn" onClick={async () => { if (await confirmDialog('ยกเลิกการใช้ PIN?')) set({ pinHash: undefined }) }}>ลบ PIN</button>}
         </div>
-      </Section>
+      </Section>}
 
       <Section title="ข้อมูล">
         <p className="text-sm text-slate-500">สำรองล่าสุด: {saved.lastBackupAt ? thDateTime(saved.lastBackupAt) : 'ยังไม่เคย'}</p>

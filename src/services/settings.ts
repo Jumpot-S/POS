@@ -1,10 +1,8 @@
 import { db } from './db'
+import { defaultSettings } from '../lib/defaults'
 import type { Settings } from '../types'
 
-export const defaultSettings: Settings = {
-  shopName: 'ร้านของชำ', address: '', phone: '', taxId: '', footer: 'ขอบคุณที่อุดหนุน', paper: '58', prefix: 'R',
-  promptpayId: '', qrOnReceipt: false, vatMode: 'none', allowNegative: false, sound: true, autoPrint: false, quickKeys: [],
-}
+export { defaultSettings }
 export async function getSettings(): Promise<Settings> {
   const row = await db.settings.get('app')
   return { ...defaultSettings, ...(row?.value as Partial<Settings> | undefined) }
