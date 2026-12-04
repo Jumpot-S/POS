@@ -1,5 +1,6 @@
 // ช่องค้นหา + กล้อง + เครื่องสแกน ใช้ร่วมกันทุกหน้า
 import { forwardRef, lazy, Suspense, useState } from 'react'
+import { ScanLine } from 'lucide-react'
 import { findByBarcode, matches } from '../services/products'
 import type { PackUnit, Product } from '../types'
 import { useScanner } from '../hooks'
@@ -47,7 +48,7 @@ const ScanSearch = forwardRef<HTMLInputElement, Props>(function ScanSearch({ pro
             else if (results.length === 1) pick(results[0])
             else if (!results.length && /^\d{6,}$/.test(q.trim())) { onUnknown(q.trim()); setQ('') }
           }} />
-        <button type="button" className={`btn shrink-0 ${camera ? 'btn-on' : 'btn-primary'}`} onClick={() => setCamera(!camera)}>📷 สแกน</button>
+        <button type="button" className={`btn shrink-0 ${camera ? 'btn-on' : 'btn-primary'}`} onClick={() => setCamera(!camera)}><ScanLine size={20} />สแกน</button>
       </div>
       {camera && scanner && (
         <Suspense fallback={<p className="card">กำลังเปิดกล้อง…</p>}>

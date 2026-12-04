@@ -2,6 +2,7 @@ import { db, AppError } from './db'
 import type { Category, PackUnit, Product } from '../types'
 import { randomInternalCode } from '../lib/barcode'
 import { round3 } from '../lib/money'
+import { searchKey } from '../lib/smart'
 
 export const listProducts = () => db.products.orderBy('name').toArray()
 export const getProduct = (id: number) => db.products.get(id)
@@ -14,7 +15,8 @@ export async function findByBarcode(code: string): Promise<{ product: Product; p
 
 export function matches(p: Product, q: string) {
   const s = q.trim().toLowerCase()
-  return !s || s.split(/\s+/).every((w) => p.name.toLowerCase().includes(w)) || p.allBarcodes.some((b) => b.toLowerCase().includes(s))
+  const name = searchKey(p.name)
+  return !s || s.split(/\s+/).every((w) => name.includes(searchKey(w))) || p.allBarcodes.some((b) => b.toLowerCase().includes(s))
 }
 
 export type ProductInput = Omit<Product, 'allBarcodes' | 'updatedAt'>

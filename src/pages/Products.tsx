@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { Plus, ScanLine } from 'lucide-react'
+import Avatar from '../components/Avatar'
 import ProductForm from '../components/ProductForm'
 import ScanSearch from '../components/ScanSearch'
 import { Empty, Modal, requirePin, run } from '../components/ui'
@@ -23,8 +25,8 @@ export default function Products() {
   return (
     <div className="mx-auto max-w-4xl space-y-3 p-3">
       <div className="flex flex-wrap gap-2">
-        <button className="btn btn-primary" onClick={() => setEditing({})}>＋ เพิ่มสินค้า</button>
-        <button className="btn" onClick={() => setScan(!scan)}>📷 สแกนเพิ่ม/ค้นหา</button>
+        <button className="btn btn-primary" onClick={() => setEditing({})}><Plus size={20} />เพิ่มสินค้า</button>
+        <button className="btn" onClick={() => setScan(!scan)}><ScanLine size={20} />สแกนเพิ่ม/ค้นหา</button>
         <label className="btn cursor-pointer">นำเข้า Excel
           <input type="file" accept=".xlsx,.xls,.csv" hidden onChange={async (e) => {
             const input = e.target, file = input.files?.[0]
@@ -56,7 +58,7 @@ export default function Products() {
         {list.map((p) => (
           <li key={p.id}>
             <button className="flex w-full items-center gap-3 p-2 text-left hover:bg-blue-50" onClick={() => setEditing({ product: p })}>
-              {p.image ? <img src={p.image} alt="" className="size-12 rounded object-cover" /> : <span className="grid size-12 shrink-0 place-items-center rounded bg-slate-100">🏷️</span>}
+              <Avatar product={p} className="size-12 shrink-0 text-base" />
               <span className="min-w-0 flex-1">
                 <b>{p.name}</b>{!p.active && <span className="ml-2 text-xs text-slate-500">(ปิดขาย)</span>}
                 <span className={`block text-sm ${p.stock <= p.minStock ? 'text-red-600' : 'text-slate-500'}`}>{stockText(p)}</span>

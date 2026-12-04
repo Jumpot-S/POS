@@ -7,6 +7,7 @@ import { createSale } from '../services/sales'
 import { clearCart, useCart } from '../lib/cart'
 import { totals } from '../lib/calc'
 import { money } from '../lib/money'
+import { cashOptions } from '../lib/smart'
 import { useSettings } from '../hooks'
 import type { Payment } from '../types'
 
@@ -66,7 +67,7 @@ export default function Checkout({ onClose }: { onClose: () => void }) {
             <label className="block"><span className="label">รับเงิน</span><MoneyInput value={received} placeholder={money(total)} onValue={setReceived} autoFocus={matchMedia('(pointer: fine)').matches} className="!text-2xl font-bold" /></label>
             <div className="grid grid-cols-3 gap-2">
               <button type="button" className="btn" onClick={() => setReceived(total)}>พอดี</button>
-              {[20, 50, 100, 500, 1000].map((b) => <button key={b} type="button" className="btn" onClick={() => setReceived(b * 100)}>{b}</button>)}
+              {cashOptions(total).map((v) => <button key={v} type="button" className={`btn text-lg ${received === v ? 'btn-on' : ''}`} onClick={() => setReceived(v)}>{(v / 100).toLocaleString('en-US')}</button>)}
             </div>
           </>
         )}

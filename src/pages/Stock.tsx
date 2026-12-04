@@ -3,11 +3,13 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import ScanSearch from '../components/ScanSearch'
 import ProductForm from '../components/ProductForm'
 import { confirmDialog, Empty, Field, Modal, MoneyInput, NumberInput, run, toast } from '../components/ui'
-import { adjustStock, issueStock, listMovements, receiveStock } from '../services/stock'
+import { adjustStock, issueStock, listMovements, receiveStock, soldSince } from '../services/stock'
+import { reorderList, type Reorder } from '../lib/smart'
+import { Lightbulb } from 'lucide-react'
 import { useProducts } from '../hooks'
 import { money, qtyText, round3 } from '../lib/money'
 import { stockText } from '../lib/units'
-import { DAY, dayKey, fromDayKey, thDateTime } from '../lib/date'
+import { DAY, dayKey, fromDayKey, startOfDay, thDateTime } from '../lib/date'
 import type { MovementType, PackUnit, Product, ReceiptLine } from '../types'
 
 type Tab = 'in' | 'out' | 'count' | 'history'
@@ -72,6 +74,10 @@ function Operation({ mode }: { mode: 'in' | 'out' | 'count' }) {
         onUnknown={async (code) => { if (await confirmDialog('เพิ่มสินค้าใหม่?', `ไม่พบรหัส ${code}`, false)) setNewCode(code) }} />
       {mode === 'count' && <p className="text-sm text-slate-500">สแกนนับทีละชิ้น หรือพิมพ์จำนวนที่นับได้ (หลายหน่วยของสินค้าเดียวกันจะถูกรวมกัน)</p>}
       {!lines.length && <Empty>สแกนหรือค้นหาสินค้าที่ต้องการ{tabs.find(([k]) => k === mode)![1]}</Empty>}
+      {!lines.length && mode === 'in' && <Suggestions products={products} onAdd={(r) => {
+        setCurrent(r.product.id)
+        setLines([{ productId: r.product.id!, unitName: r.pack?.name ?? r.product.baseUnit, unitQty: r.pack?.qty ?? 1, qty: r.qty }])
+      }} />}
 
       {lines.map((l, i) => {
         const p = byId.get(l.productId)
@@ -124,6 +130,35 @@ function Operation({ mode }: { mode: 'in' | 'out' | 'count' }) {
       )}
       {newCode !== null && <ProductForm barcode={newCode} onClose={() => setNewCode(null)} />}
     </>
+  )
+}
+
+function Suggestions({ products, onAdd }: { products: Product[]; onAdd: (r: Reorder) => void }) {
+  const today = startOfDay(Date.now())
+  const recent = useLiveQuery(() => soldSince(today - 30 * DAY), [today])
+  if (!recent || !products.length) return null
+  const list = reorderList(products, recent.sold, recent.firstSaleAt, Date.now()).slice(0, 20)
+  return (
+    <section className="card space-y-1">
+      <h2 className="flex items-center gap-2 font-bold"><Lightbulb size={18} />ควรสั่งเพิ่ม</h2>
+      <p className="text-sm text-slate-500">คำนวณจากยอดขาย 30 วันล่าสุด ให้พอขายราว 14 วัน · แตะเพื่อใส่ในใบรับเข้าเมื่อของมาถึง</p>
+      {!list.length && <p className="py-2 text-center">ตอนนี้ยังไม่มีสินค้าใกล้หมด</p>}
+      <ul className="divide-y">
+        {list.map((r) => (
+          <li key={r.product.id}>
+            <button className="flex min-h-14 w-full items-center justify-between gap-2 py-1 text-left" onClick={() => onAdd(r)}>
+              <span className="min-w-0">
+                <b>{r.product.name}</b>
+                <span className="block text-sm text-red-600">
+                  {r.product.stock <= 0 ? 'หมดแล้ว' : `เหลือ ${qtyText(r.product.stock)} ${r.product.baseUnit}${r.daysLeft === null ? '' : r.daysLeft < 1 ? ' · จะหมดวันนี้' : ` · พอขายอีก ~${r.daysLeft} วัน`}`}
+                </span>
+              </span>
+              <b className="shrink-0 rounded-full bg-blue-50 px-3 py-1 text-blue-800">สั่ง {r.qty} {r.pack?.name ?? r.product.baseUnit}</b>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }
 
