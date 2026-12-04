@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
+import { CircleCheck, Download, Printer, Share2 } from 'lucide-react'
 import { toBlob } from 'html-to-image'
 import Receipt from '../components/Receipt'
 import { Empty, promptDialog, requirePin, run } from '../components/ui'
@@ -9,6 +10,7 @@ import { getSettings } from '../services/settings'
 import { printElement } from '../lib/print'
 import { download } from '../lib/files'
 import { isStaff } from '../lib/role'
+import { money } from '../lib/money'
 
 export default function ReceiptPage() {
   const { id } = useParams()
@@ -51,15 +53,20 @@ export default function ReceiptPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-3 p-3">
+      {fresh && (
+        <div className="no-print rounded-2xl bg-emerald-600 p-4 text-center text-white" role="status">
+          <div className="flex items-center justify-center gap-2 font-bold"><CircleCheck size={20} />ขายสำเร็จ {money(sale.total)} บาท</div>
+          {sale.change > 0 && <><div className="mt-2 text-sm">เงินทอน</div><div className="text-6xl font-bold">{money(sale.change)}</div></>}
+        </div>
+      )}
       <div className="no-print grid grid-cols-3 gap-2">
-        <button className="btn btn-primary" onClick={() => run(() => printElement(ref.current!, settings.paper))}>🖨️ พิมพ์</button>
-        <button className="btn" disabled={busy} onClick={() => act(async () => { const f = await image(); download(f, f.name) })}>💾 บันทึกรูป</button>
-        <button className="btn" disabled={busy} onClick={share}>📤 แชร์</button>
+        <button className="btn btn-primary" onClick={() => run(() => printElement(ref.current!, settings.paper))}><Printer size={18} />พิมพ์</button>
+        <button className="btn" disabled={busy} onClick={() => act(async () => { const f = await image(); download(f, f.name) })}><Download size={18} />บันทึกรูป</button>
+        <button className="btn" disabled={busy} onClick={share}><Share2 size={18} />แชร์</button>
         {fresh
           ? <button className="btn btn-green col-span-3 min-h-14 text-lg" autoFocus onClick={() => navigate('/')}>ขายรายการต่อไป</button>
           : <button className="btn col-span-3" onClick={() => navigate('/bills')}>← บิลย้อนหลัง</button>}
       </div>
-      {fresh && sale.change > 0 && <p className="text-center text-3xl font-bold text-emerald-700">เงินทอน {(sale.change / 100).toFixed(2)}</p>}
       <div className="flex justify-center overflow-x-auto">
         <div className="h-fit shadow-lg"><Receipt ref={ref} sale={sale} settings={settings} copy={!fresh} /></div>
       </div>

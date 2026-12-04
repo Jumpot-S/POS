@@ -52,7 +52,7 @@ export function Modal({ title, onClose, children, wide }: { title: string; onClo
   }, [])
   return (
     <div className="no-print fixed inset-0 z-40 flex items-end justify-center bg-black/50 md:items-center md:p-4">
-      <div role="dialog" aria-label={title} className={`flex max-h-[94dvh] w-full flex-col rounded-t-2xl bg-white md:rounded-2xl ${wide ? 'md:max-w-3xl' : 'md:max-w-md'}`}>
+      <div role="dialog" aria-label={title} className={`flex max-h-[94dvh] w-full flex-col rounded-t-2xl bg-card md:rounded-2xl ${wide ? 'md:max-w-3xl' : 'md:max-w-md'}`}>
         <div className="flex items-center justify-between gap-2 border-b px-4 py-2">
           <h2 className="text-lg font-bold">{title}</h2>
           <button type="button" className="btn" onClick={onClose} aria-label="ปิด">✕</button>
@@ -98,7 +98,7 @@ function AskDialog({ a }: { a: Ask }) {
             type={a.input === 'pin' ? 'password' : 'text'} inputMode={a.input === 'pin' ? 'numeric' : 'text'} autoComplete="off" />
         )}
         <div className="grid grid-cols-2 gap-2">
-          <button type="button" className="btn" onClick={() => done(null)}>ไม่ใช่ตอนนี้</button>
+          <button type="button" className="btn" onClick={() => done(null)}>ยกเลิก</button>
           <button className={`btn ${a.danger ? 'btn-danger' : 'btn-primary'}`}>ยืนยัน</button>
         </div>
       </form>

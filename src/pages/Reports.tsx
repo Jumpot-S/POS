@@ -50,13 +50,14 @@ export default function Reports() {
   }
 
   const kpi = (title: string, now: number, prev: number, fmt: (n: number) => string = money, extra = '') => {
-    const pct = prev ? ((now - prev) / Math.abs(prev)) * 100 : null
+    const waiting = data?.partial && !now
+    const pct = prev && !waiting ? ((now - prev) / Math.abs(prev)) * 100 : null
     return (
       <div className="card">
         <div className="text-sm text-slate-500">{title}</div>
         <div className="text-2xl font-bold">{fmt(now)}</div>
-        <div className={`text-xs ${pct === null ? 'text-slate-400' : pct >= 0 ? 'text-emerald-700' : 'text-red-600'}`}>
-          {pct === null ? 'ไม่มีข้อมูลช่วงก่อน' : `${pct >= 0 ? '▲' : '▼'} ${Math.abs(pct).toFixed(1)}% จากช่วงก่อน`}{extra && <span className="text-slate-600"> · {extra}</span>}
+        <div className={`text-xs ${pct === null ? 'text-slate-500' : pct >= 0 ? 'text-emerald-700' : 'text-red-600'}`}>
+          {waiting ? 'ยังไม่มียอดในช่วงนี้' : pct === null ? (data?.partial ? 'ช่วงก่อน ณ เวลานี้ยังไม่มียอด' : 'ไม่มีข้อมูลช่วงก่อน') : `${pct >= 0 ? '▲' : '▼'} ${Math.abs(pct).toFixed(1)}% จาก${data?.partial ? 'เวลาเดียวกันของ' : ''}ช่วงก่อน`}{extra && <span className="text-slate-600"> · {extra}</span>}
         </div>
       </div>
     )
@@ -92,17 +93,17 @@ export default function Reports() {
           </div>
           <section className="card">
             <h2 className="mb-2 font-bold">ยอดขาย (บาท)</h2>
-            <div className="h-60">
+            {!data.summary.bills ? <p className="py-8 text-center text-slate-500">ยังไม่มียอดขายในช่วงนี้</p> : <div className="h-60">
               <ResponsiveContainer>
                 <BarChart data={data.series.map((x) => ({ label: x.label, ยอดขาย: x.net / 100 }))}>
-                  <CartesianGrid vertical={false} stroke="#e2e8f0" />
+                  <CartesianGrid vertical={false} stroke="var(--color-slate-200)" />
                   <XAxis dataKey="label" fontSize={11} />
                   <YAxis width={48} fontSize={11} />
-                  <Tooltip formatter={(v: number) => money(Math.round(v * 100))} />
+                  <Tooltip contentStyle={{ background: 'var(--color-card)', borderColor: 'var(--color-slate-200)' }} cursor={{ fill: 'var(--color-slate-100)' }} formatter={(v: number) => money(Math.round(v * 100))} />
                   <Bar dataKey="ยอดขาย" fill="#1d4ed8" radius={[3, 3, 0, 0]} isAnimationActive={false} />
                 </BarChart>
               </ResponsiveContainer>
-            </div>
+            </div>}
           </section>
           <div className="grid gap-3 md:grid-cols-2">
             <Table title="แยกตามวิธีชำระ" head={['วิธี', 'ยอดเงิน']} rows={[['เงินสด', money(data.pay.cash)], ['โอน/พร้อมเพย์', money(data.pay.transfer)]]} />

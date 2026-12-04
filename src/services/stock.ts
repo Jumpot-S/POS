@@ -75,3 +75,13 @@ export function listMovements(f: { productId?: number; type?: MovementType; rang
   const c = base.reverse().filter((m) => !f.type || m.type === f.type)
   return f.limit ? c.limit(f.limit).toArray() : c.toArray()
 }
+
+/** ยอดขายสุทธิ (หน่วยย่อย) ต่อสินค้าในช่วงเวลา — ไม่มีข้อมูลต้นทุน */
+export async function soldSince(from: number, to = Number.MAX_SAFE_INTEGER) {
+  const sold: Record<number, number> = {}
+  for (const m of await listMovements({ range: { from, to } })) {
+    if (m.type === 'SALE' || m.type === 'VOID_RETURN') sold[m.productId] = round3((sold[m.productId] ?? 0) - m.qty)
+  }
+  const first = await db.sales.orderBy('createdAt').first()
+  return { sold, firstSaleAt: first?.createdAt }
+}

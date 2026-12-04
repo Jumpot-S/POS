@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '../src/services/db'
 import { findByBarcode, saveProduct } from '../src/services/products'
 import { createSale, voidSale } from '../src/services/sales'
-import { adjustStock, issueStock, receiveStock } from '../src/services/stock'
+import { adjustStock, issueStock, receiveStock, soldSince } from '../src/services/stock'
 import { salesReport, summarize } from '../src/services/reports'
 import { clearAll, exportData, importData } from '../src/services/backup'
 import { loadSample } from '../src/services/seed'
@@ -78,6 +78,24 @@ describe('ขาย ยกเลิก รายงาน', () => {
     expect(m.series.reduce((a, x) => a + x.net, 0)).toBe(m.summary.net)
     await db.products.toCollection().modify((p) => { p.cost = 1 })
     expect((await salesReport('month', month)).summary.profit).toBe(m.summary.profit)
+  })
+})
+
+describe('ตัวช่วยจากยอดขาย', () => {
+  it('ยอดขายสุทธิไม่นับบิลที่ยกเลิก', async () => {
+    const id = await make({ stock: 20 })
+    await sell(id, 3)
+    await voidSale((await sell(id, 2)).id!, 'ผิด')
+    expect((await soldSince(0)).sold[id]).toBe(3)
+  })
+  it('วันที่ยังไม่จบ เทียบเมื่อวานถึงเวลาเดียวกัน', async () => {
+    const id = await make({ stock: 20 })
+    const today = fromDayKey('2026-12-04'), now = today + 10 * 3600_000
+    await sell(id, 1, today - DAY + 9 * 3600_000)
+    await sell(id, 5, today - DAY + 15 * 3600_000)
+    const r = await salesReport('day', rangeOf('day', now), now)
+    expect([r.partial, r.previous.net]).toEqual([true, 1500])
+    expect((await salesReport('day', rangeOf('day', now), now + 2 * DAY)).previous.net).toBe(9000)
   })
 })
 

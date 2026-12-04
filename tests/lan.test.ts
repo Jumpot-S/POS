@@ -102,6 +102,11 @@ describe('เครื่องกลาง', () => {
     expect([voided.status, voided.voidedBy]).toEqual(['void', 'เจ้าของ'])
   })
 
+  it('พนักงานดึงยอดขายรวมสำหรับปุ่มขายบ่อยได้', async () => {
+    const r = await rpc(staff, 'stock.soldSince', 0, null)
+    expect(r.sold[pid]).toBeGreaterThan(0)
+    expect(Object.keys(r).sort()).toEqual(['firstSaleAt', 'sold'])
+  })
   it('แจ้งเครื่องอื่นเมื่อข้อมูลเปลี่ยน', async () => {
     const got = new Promise<void>((ok, bad) => {
       const req = https({ host: 'localhost', port: PORT, path: `/api/events?token=${staff2}`, ca, agent: false }, (res) => {

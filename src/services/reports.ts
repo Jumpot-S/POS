@@ -15,14 +15,18 @@ export function summarize(sales: Sale[]) {
   }
 }
 
-export async function salesReport(period: Period, range: Range) {
-  const [sales, prevSales, products, categories, movements] = await Promise.all([
+export async function salesReport(period: Period, range: Range, now = Date.now()) {
+  // ช่วงที่ยังไม่จบ เทียบกับช่วงก่อนถึงเวลาเดียวกัน
+  const partial = range.from <= now && now < range.to
+  const prevRange = shiftRange(period, range, -1)
+  const [sales, prevAll, products, categories, movements] = await Promise.all([
     salesBetween(range),
-    salesBetween(shiftRange(period, range, -1)),
+    salesBetween(prevRange),
     db.products.toArray(),
     db.categories.toArray(),
     listMovements({ range }),
   ])
+  const prevSales = partial ? prevAll.filter((s) => s.createdAt < prevRange.from + (now - range.from)) : prevAll
   const paid = sales.filter((s) => s.status === 'paid')
   const series = buckets(period, range).map((b) => {
     const s = summarize(paid.filter((x) => x.createdAt >= b.from && x.createdAt < b.to))
@@ -59,6 +63,7 @@ export async function salesReport(period: Period, range: Range) {
   return {
     summary: summarize(sales),
     previous: summarize(prevSales),
+    partial,
     series, pay,
     topQty: [...list].sort((a, b) => b.qty - a.qty).slice(0, 10),
     topAmount: [...list].sort((a, b) => b.amount - a.amount).slice(0, 10),

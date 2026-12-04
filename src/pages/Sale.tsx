@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
+import { Link } from 'react-router-dom'
+import { ArrowLeft, ChevronUp, ShoppingCart } from 'lucide-react'
 import ScanSearch from '../components/ScanSearch'
 import ProductGrid from '../components/ProductGrid'
 import ProductForm from '../components/ProductForm'
@@ -91,12 +93,20 @@ export default function Sale() {
       <section className="min-w-0 space-y-3 md:overflow-y-auto">
         <ScanSearch ref={search} products={active} onPick={add} onUnknown={unknown} scanner={!busy} />
         <ProductGrid allowNegative={settings.allowNegative} products={active} quickKeys={settings.quickKeys} onAdd={add} onCustom={() => setCustom(true)} />
-        {products?.length === 0 && <Empty>ยังไม่มีสินค้า ไปที่เมนู "สินค้า" เพื่อเพิ่ม หรือ "ตั้งค่า" เพื่อโหลดข้อมูลตัวอย่าง</Empty>}
+        {products?.length === 0 && isStaff() && <Empty>ยังไม่มีสินค้า กรุณาแจ้งเจ้าของร้าน</Empty>}
+        {products?.length === 0 && !isStaff() && (
+          <div className="card mx-auto max-w-sm space-y-3 text-center">
+            <b className="text-lg">เริ่มต้นใช้งาน</b>
+            <p className="text-slate-500">เพิ่มสินค้าชิ้นแรก หรือลองเล่นด้วยข้อมูลตัวอย่างก่อน</p>
+            <button className="btn btn-primary w-full" onClick={() => setNewCode('')}>เพิ่มสินค้าแรก</button>
+            <Link to="/settings" className="btn w-full">โหลดข้อมูลตัวอย่าง (ในตั้งค่า)</Link>
+          </div>
+        )}
       </section>
 
-      <section aria-label="ตะกร้า" className={`min-h-0 flex-col bg-white md:flex md:rounded-xl md:border md:border-slate-200 ${cartOpen ? 'fixed inset-x-0 top-0 bottom-16 z-20 flex' : 'hidden'}`}>
+      <section aria-label="ตะกร้า" className={`min-h-0 flex-col bg-card md:flex md:rounded-xl md:border md:border-slate-200 ${cartOpen ? 'fixed inset-x-0 top-0 bottom-16 z-20 flex' : 'hidden'}`}>
         <div className="flex items-center justify-between gap-2 border-b p-2">
-          <button className="btn md:hidden" onClick={() => setCartOpen(false)}>← เลือกต่อ</button>
+          <button className="btn md:hidden" onClick={() => setCartOpen(false)}><ArrowLeft size={18} />เลือกต่อ</button>
           <b className="hidden md:inline">ตะกร้า ({cart.lines.length})</b>
           <div className="flex gap-2">
             {held.length > 0 && <button className="btn" onClick={() => setShowHeld(true)}>บิลที่พัก ({held.length})</button>}
@@ -109,7 +119,7 @@ export default function Sale() {
             const p = stockOf.get(l.productId ?? -1)
             const used = cart.lines.filter((x) => x.productId === l.productId).reduce((a, x) => a + x.qty * x.unitQty, 0)
             return (
-              <li key={l.key} className={`p-2 transition-colors ${flash === l.key ? 'bg-yellow-200' : ''}`}>
+              <li key={l.key} className={`p-2 transition-colors ${flash === l.key ? 'bg-flash' : ''}`}>
                 <div className="flex justify-between gap-2">
                   <button className="min-w-0 text-left" onClick={() => setEditing(l.key)}>
                     <b>{l.name}</b>
@@ -144,10 +154,10 @@ export default function Sale() {
       </section>
 
       {/* แถบล่างบนมือถือ */}
-      {!cartOpen && (
-        <div className="fixed inset-x-0 bottom-16 z-20 flex items-center gap-2 border-t bg-white p-2 shadow-[0_-4px_10px_#0001] md:hidden">
+      {!cartOpen && (cart.lines.length > 0 || held.length > 0) && (
+        <div className="fixed inset-x-0 bottom-16 z-20 flex items-center gap-2 border-t bg-card p-2 shadow-[0_-4px_10px_#0001] md:hidden">
           <button className="btn min-h-14 min-w-0 flex-1 justify-between" onClick={() => setCartOpen(true)}>
-            <span className="whitespace-nowrap">🛒 {qtyText(count)} ▲</span>
+            <span className="flex items-center gap-1 whitespace-nowrap"><ShoppingCart size={20} />{qtyText(count)}<ChevronUp size={18} /></span>
             <span className="text-2xl text-blue-800">{money(t.total)}</span>
           </button>
           <button className="btn btn-green min-h-14 px-5 text-xl" disabled={!cart.lines.length} onClick={() => (short ? setCartOpen(true) : setPay(true))}>ชำระเงิน</button>

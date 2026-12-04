@@ -93,6 +93,7 @@ export function createApi(sql: DatabaseSync, auth: ReturnType<typeof createAuth>
     'stock.receiveStock': { owner: true, write: true, run: ([l, s, n]) => stock.receiveStock(l, s, n) },
     'stock.issueStock': { owner: true, write: true, run: ([l, r, n]) => stock.issueStock(l, r, n) },
     'stock.adjustStock': { owner: true, write: true, run: ([c, n]) => stock.adjustStock(c, n) },
+    'stock.soldSince': { run: ([from, to]) => stock.soldSince(from, to ?? undefined) },
     'stock.listMovements': { owner: true, run: ([f]) => stock.listMovements(f) },
     'reports.salesReport': { owner: true, run: ([p, r]) => reports.salesReport(p, r) },
 

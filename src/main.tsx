@@ -7,7 +7,9 @@ import { ErrorBoundary } from './components/ui'
 import './lib/install'
 import { unlockAudio } from './lib/sound'
 import './index.css'
+import { applyTheme } from './lib/theme'
 
+applyTheme()
 void navigator.storage?.persist?.()
 window.addEventListener('pointerdown', unlockAudio)
 

@@ -4,7 +4,35 @@
 @import '@fontsource/sarabun/latin-700.css';
 @import 'tailwindcss';
 
-@theme { --font-sans: 'Sarabun', system-ui, sans-serif; }
+@theme {
+  --font-sans: 'Sarabun', system-ui, sans-serif;
+  --color-card: #fff;
+  --color-flash: #fef08a;
+}
+
+/* โหมดมืด: กลับสเกลสี (เฉพาะบนจอ การพิมพ์ยังเป็นพื้นขาว) */
+@media screen {
+  :root[data-theme='dark'] {
+    color-scheme: dark;
+    --color-card: #172033;
+    --color-flash: #713f12;
+    --color-slate-50: #131c2e;
+    --color-slate-100: #0b1120;
+    --color-slate-200: #2b3850;
+    --color-slate-300: #3b4a66;
+    --color-slate-400: #64748b;
+    --color-slate-500: #94a3b8;
+    --color-slate-600: #b6c2d4;
+    --color-slate-900: #f1f5f9;
+    --color-blue-50: #1b2a4d;
+    --color-blue-100: #24396b;
+    --color-blue-800: #93c5fd;
+    --color-emerald-700: #34d399;
+    --color-red-600: #f05252;
+    --color-orange-100: #3b2410;
+    --color-orange-800: #fdba74;
+  }
+}
 
 @layer base {
   *, ::before, ::after { border-color: var(--color-slate-200); }
@@ -12,13 +40,13 @@
   button, [role='button'], select, a.btn { cursor: pointer; }
 }
 @layer components {
-  .btn { @apply inline-flex min-h-11 items-center justify-center gap-1 rounded-lg border border-slate-300 bg-white px-3 font-bold select-none active:scale-95 disabled:opacity-40; }
+  .btn { @apply inline-flex min-h-11 items-center justify-center gap-1.5 border border-slate-300 bg-card px-3 font-bold select-none rounded-xl active:scale-95 disabled:opacity-40; }
   .btn-primary { @apply border-blue-700 bg-blue-700 text-white; }
   .btn-green { @apply border-emerald-600 bg-emerald-600 text-white; }
   .btn-danger { @apply border-red-600 bg-red-600 text-white; }
   .btn-on { @apply border-blue-700 bg-blue-50 text-blue-800 ring-2 ring-blue-700; }
-  .input { @apply min-h-11 w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 text-base; }
-  .card { @apply rounded-xl border border-slate-200 bg-white p-3; }
+  .input { @apply min-h-11 w-full min-w-0 rounded-xl border border-slate-300 bg-card px-3 text-base; }
+  .card { @apply rounded-2xl border border-slate-200 bg-card p-3 shadow-sm; }
   .label { @apply mb-1 block text-sm font-bold text-slate-600; }
 }
 
